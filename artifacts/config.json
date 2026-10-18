@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-10-18T15:04:45.601559",
+  "architecture": "MobileNetV2",
+  "weights": "imagenet",
+  "img_size": 224,
+  "batch_size": 32,
+  "initial_epochs": 3,
+  "fine_tune_epochs": 0,
+  "initial_learning_rate": 0.001,
+  "fine_tune_learning_rate": 1e-05,
+  "train_dir": "data\\images\\train",
+  "val_dir": "data\\images\\val",
+  "classes": [
+    "defect",
+    "good"
+  ],
+  "is_binary": true,
+  "data_leakage_safeguards": "Splits isolated; augmentation applied exclusively to train_ds; validation preprocessed without transforms"
+}

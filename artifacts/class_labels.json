@@ -1,0 +1,22 @@
+{
+  "classes": [
+    "defect",
+    "good"
+  ],
+  "class_to_idx": {
+    "defect": 0,
+    "good": 1
+  },
+  "idx_to_class": {
+    "0": "defect",
+    "1": "good"
+  },
+  "is_binary": true,
+  "input_shape": [
+    224,
+    224,
+    3
+  ],
+  "default_threshold": 0.5,
+  "model_file": "defect_classifier.keras"
+}
