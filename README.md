@@ -206,9 +206,27 @@ python evaluate.py --data_dir data/images/test --threshold 0.35
 
 ---
 
-## 7. Streamlit Web Dashboard
+## 7. Vercel Web Deployment & Streamlit Dashboard
 
-Launch the interactive inspection and diagnostics suite:
+### Option A: Vercel Web Dashboard & Serverless API (Production Cloud Ready)
+Because Vercel serverless functions have a 250 MB bundle limit and do not run persistent Streamlit WebSocket servers, this repository includes a lightweight **Vercel-native web dashboard** (`public/`) and **Node.js Serverless API** (`api/health.js`, `api/artifacts.js`, `api/inspect.js`) configured via `vercel.json`.
+
+- **Run locally:**
+  ```bash
+  npm run build
+  npm run dev
+  ```
+  Then open `http://localhost:3000`.
+- **Run web API tests:**
+  ```bash
+  npm test
+  ```
+- **Deploy to Vercel:**
+  1. Import the GitHub repository in the Vercel dashboard (or run `vercel --prod` from the project root).
+  2. Vercel automatically executes `node scripts/build.mjs`, serves `public/`, and exposes `/api/health`, `/api/artifacts`, and `/api/inspect`.
+
+### Option B: Local Streamlit + TensorFlow Dashboard
+Launch the local Keras inference and gradient-based Grad-CAM dashboard:
 
 ```bash
 streamlit run app.py

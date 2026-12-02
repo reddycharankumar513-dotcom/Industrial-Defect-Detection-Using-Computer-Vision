@@ -57,3 +57,8 @@ data/sample_dataset/
 data/mvtec/
 data/neu_multiclass/
 !data/README.md
+
+# Node.js / Vercel build & deployment artifacts
+node_modules/
+.vercel/
+public/artifacts/

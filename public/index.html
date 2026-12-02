@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Industrial Defect Detection System | Computer Vision QA</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <h2 class="brand-title">Industrial CV Inspection</h2>
+        <p class="brand-subtitle">Computer Vision Quality Assurance System</p>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="sidebar-section-label">System Status</div>
+        <div class="status-pill" id="api-status-pill">
+          <span class="status-dot"></span>
+          <span id="api-status-text">Checking API...</span>
+        </div>
+        <div id="sidebar-meta">
+          <div><strong>Backbone:</strong> <span id="meta-arch">MobileNetV2</span></div>
+          <div><strong>Classes:</strong> <code id="meta-classes">defect, good</code></div>
+          <div><strong>Edge Engine:</strong> <span id="meta-engine">Surface CV Analyzer</span></div>
+        </div>
+      </div>
+
+      <div class="sidebar-card">
+        <div class="sidebar-section-label">Decision Parameters</div>
+        <div class="slider-header">
+          <span>Good Cutoff Threshold</span>
+          <span class="slider-value" id="threshold-display">0.50</span>
+        </div>
+        <input
+          type="range"
+          id="threshold-slider"
+          min="0.05"
+          max="0.95"
+          step="0.05"
+          value="0.50"
+        />
+        <p class="sidebar-tip">
+          Lower values prioritize safety by flagging subtle defects (minimizing False Negatives) at the cost of higher scrap review.
+        </p>
+      </div>
+
+      <div>
+        <div class="sidebar-section-label">Navigation</div>
+        <nav class="nav-list" id="nav-list">
+          <button class="nav-btn active" data-view="single">Single Image Inspection</button>
+          <button class="nav-btn" data-view="batch">Batch Inspection &amp; CSV Export</button>
+          <button class="nav-btn" data-view="evaluation">Model Evaluation &amp; Diagnostics</button>
+          <button class="nav-btn" data-view="explainability">Explainability &amp; Saliency Heatmap</button>
+          <button class="nav-btn" data-view="architecture">Dataset Architecture &amp; Guidelines</button>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="page-header">
+        <h1>Industrial Defect Detection System</h1>
+        <p>
+          MobileNetV2 Transfer Learning &amp; Vercel Edge Surface CV Dashboard | Automated Quality Inspection &amp; QA Diagnostics
+        </p>
+      </header>
+
+      <!-- VIEW 1: SINGLE IMAGE INSPECTION -->
+      <section id="view-single" class="view-panel active">
+        <div class="info-box">
+          <strong>Runtime Mode:</strong> Real-time surface CV edge analysis (Sobel gradient discontinuity, dark inclusion clustering, and spatial saliency mapping) powered by <code>/api/inspect</code>. For full local TensorFlow Keras weights inference, run <code>streamlit run app.py</code>.
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Upload or Generate Part Image</h3>
+            <label class="dropzone" id="single-dropzone">
+              <input type="file" id="single-file-input" accept=".jpg,.jpeg,.png,.bmp,.tiff,.tif,.webp,image/*" />
+              <strong>Click to Upload Part Image</strong>
+              <div style="font-size:0.82rem; color:#64748b; margin-top:4px;">
+                Supports JPEG, PNG, BMP, TIFF, WebP (normalized to 224×224 RGB)
+              </div>
+            </label>
+
+            <div style="margin-top:14px; font-size:0.84rem; font-weight:600; color:#475569;">
+              Or generate a synthetic brushed-metal specimen (ported from <code>generate_sample_data.py</code>):
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-good" data-synth="nominal">Clean Nominal Part</button>
+              <button class="btn btn-defect" data-synth="scratch">Inject Scratch</button>
+              <button class="btn btn-defect" data-synth="pit">Inject Pitting</button>
+              <button class="btn btn-defect" data-synth="inclusion">Inject Inclusion</button>
+              <button class="btn btn-defect" data-synth="patch">Inject Thermal Patch</button>
+            </div>
+
+            <div id="single-validation-msg" style="margin-top:12px; font-size:0.84rem;"></div>
+            <canvas id="single-preview-canvas" class="canvas-frame" width="224" height="224"></canvas>
+          </div>
+
+          <div class="card">
+            <h3>Inspection Result</h3>
+            <div id="single-result-empty" style="color:#64748b; font-size:0.9rem;">
+              Upload an image or click a synthetic part generator button to inspect a manufactured component.
+            </div>
+
+            <div id="single-result-body" style="display:none;">
+              <div id="single-badge"></div>
+              <div style="font-size:0.9rem; margin-bottom:10px;">
+                <div><strong>Confidence Score:</strong> <code id="single-confidence">-</code></div>
+                <div><strong>Decision Threshold Applied:</strong> <code id="single-threshold-applied">-</code></div>
+                <div><strong>Detected Signature:</strong> <span id="single-signature">-</span></div>
+              </div>
+
+              <h4 style="margin:14px 0 8px;">Class Probabilities</h4>
+              <div class="prob-bar-wrap">
+                <div class="prob-row">
+                  <div class="prob-label">
+                    <span>defect</span>
+                    <span id="prob-defect-text">0.0%</span>
+                  </div>
+                  <div class="prob-track">
+                    <div id="prob-defect-bar" class="prob-fill-defect" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="prob-row">
+                  <div class="prob-label">
+                    <span>good</span>
+                    <span id="prob-good-text">0.0%</span>
+                  </div>
+                  <div class="prob-track">
+                    <div id="prob-good-bar" class="prob-fill-good" style="width:0%"></div>
+                  </div>
+                </div>
+              </div>
+
+              <h4 style="margin:14px 0 8px;">Extracted CV Feature Telemetry</h4>
+              <div class="telemetry-grid">
+                <div class="telemetry-item">
+                  <span>Edge Anomaly Ratio</span>
+                  <strong id="tel-edge">0.000</strong>
+                </div>
+                <div class="telemetry-item">
+                  <span>Dark Cluster Ratio</span>
+                  <strong id="tel-dark">0.000</strong>
+                </div>
+                <div class="telemetry-item">
+                  <span>Patch Contrast Score</span>
+                  <strong id="tel-patch">0.000</strong>
+                </div>
+                <div class="telemetry-item">
+                  <span>Peak Saliency Index</span>
+                  <strong id="tel-saliency">0.000</strong>
+                </div>
+              </div>
+
+              <details style="margin-top:14px;" open>
+                <summary style="cursor:pointer; font-weight:600; font-size:0.88rem;">
+                  Quick Visual Saliency Heatmap Overlay
+                </summary>
+                <p style="font-size:0.78rem; color:#64748b; margin:6px 0;">
+                  Coarse feature attribution highlighting regions influencing this defect prediction.
+                </p>
+                <canvas id="single-overlay-canvas" class="canvas-frame" width="224" height="224"></canvas>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: BATCH INSPECTION & CSV EXPORT -->
+      <section id="view-batch" class="view-panel">
+        <div class="card">
+          <h3>Batch Industrial Part Inspection</h3>
+          <p style="font-size:0.9rem; color:#475569; margin-top:0;">
+            Scan multiple manufacturing images simultaneously, inspect aggregate quality KPIs, and export audit reports to CSV.
+          </p>
+
+          <label class="dropzone" id="batch-dropzone">
+            <input type="file" id="batch-file-input" multiple accept=".jpg,.jpeg,.png,.bmp,.tiff,.tif,.webp,image/*" />
+            <strong>Select Multiple Part Images for Batch Scanning</strong>
+            <div style="font-size:0.82rem; color:#64748b; margin-top:4px;">
+              Supports multi-file upload across JPEG, PNG, BMP, TIFF, WebP
+            </div>
+          </label>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-generate-batch">
+              Generate &amp; Scan 12-Part Synthetic QA Lot
+            </button>
+            <button class="btn" id="btn-export-csv" disabled>
+              Download Batch Results as CSV
+            </button>
+          </div>
+
+          <div class="progress-bar-outer" id="batch-progress-wrap" style="display:none;">
+            <div class="progress-bar-inner" id="batch-progress-bar"></div>
+          </div>
+        </div>
+
+        <div id="batch-results-section" style="display:none;">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Scanned</div>
+              <div class="kpi-value" id="batch-kpi-total">0</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:#16a34a;">
+              <div class="kpi-label">Nominal Parts (Good)</div>
+              <div class="kpi-value" id="batch-kpi-good">0</div>
+            </div>
+            <div class="kpi-card" style="border-left-color:#dc2626;">
+              <div class="kpi-label">Defects Flagged</div>
+              <div class="kpi-value" id="batch-kpi-defect">0</div>
+              <div class="kpi-sub" id="batch-kpi-rate">0.0% defect rate</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Avg Confidence</div>
+              <div class="kpi-value" id="batch-kpi-conf">0.0%</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+              <h3 style="margin:0;">Inspection Audit Table</h3>
+              <select id="batch-filter" class="btn">
+                <option value="all">All Items</option>
+                <option value="defect">Defects Only</option>
+                <option value="good">Nominal (Good) Only</option>
+                <option value="error">Validation Errors</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Filename</th>
+                    <th>Status</th>
+                    <th>Predicted Class</th>
+                    <th>Confidence</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="batch-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MODEL EVALUATION & DIAGNOSTICS -->
+      <section id="view-evaluation" class="view-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Held-Out Test Samples</div>
+            <div class="kpi-value" id="eval-samples">-</div>
+          </div>
+          <div class="kpi-card" style="border-left-color:#16a34a;">
+            <div class="kpi-label">Overall Accuracy</div>
+            <div class="kpi-value" id="eval-accuracy">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Macro Precision</div>
+            <div class="kpi-value" id="eval-precision">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Macro Recall</div>
+            <div class="kpi-value" id="eval-recall">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Macro F1 / ROC-AUC</div>
+            <div class="kpi-value" id="eval-f1-auc">-</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Confusion Matrix</h3>
+            <img id="eval-cm-img" class="artifact-img" alt="Confusion Matrix Plot" />
+          </div>
+          <div class="card">
+            <h3>Receiver Operating Characteristic (ROC)</h3>
+            <img id="eval-roc-img" class="artifact-img" alt="ROC Curve Plot" />
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Per-Class Classification Report</h3>
+          <div id="eval-misclassified-banner" style="margin-bottom:12px;"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Class</th>
+                  <th>Precision</th>
+                  <th>Recall</th>
+                  <th>F1-Score</th>
+                  <th>Support</th>
+                </tr>
+              </thead>
+              <tbody id="eval-perclass-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>Cross-Entropy Loss over Epochs</h3>
+            <svg id="chart-loss" class="chart-svg" viewBox="0 0 500 240"></svg>
+          </div>
+          <div class="card">
+            <h3>Accuracy over Epochs</h3>
+            <svg id="chart-acc" class="chart-svg" viewBox="0 0 500 240"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: EXPLAINABILITY & SALIENCY HEATMAP -->
+      <section id="view-explainability" class="view-panel">
+        <div class="notice-box">
+          <strong>Computer Vision Engineering Notice — Classification vs Anomaly Localization:</strong>
+          This system performs <strong>whole-image binary classification</strong> (predicting whether a manufactured part is defective or nominal). Saliency heatmaps highlight high-gradient and anomalous contrast regions for operator interpretability, and are <strong>not</strong> certified pixel-level defect segmentation masks or CAD dimensional tolerances.
+        </div>
+
+        <div class="card">
+          <div class="grid-2" style="align-items:center;">
+            <div>
+              <h3 style="margin-bottom:6px;">Explainability Controls</h3>
+              <p style="font-size:0.86rem; color:#475569; margin:0 0 12px;">
+                Inspect the current specimen from Single Inspection, or generate/upload a sample directly here.
+              </p>
+              <div class="btn-row">
+                <label class="btn btn-primary" style="cursor:pointer;">
+                  Upload Image
+                  <input type="file" id="expl-file-input" accept=".jpg,.jpeg,.png,.bmp,.tiff,.tif,.webp,image/*" style="display:none;" />
+                </label>
+                <button class="btn btn-defect" data-expl-synth="scratch">Scratch Sample</button>
+                <button class="btn btn-defect" data-expl-synth="pit">Pit Sample</button>
+                <button class="btn btn-good" data-expl-synth="nominal">Nominal Sample</button>
+              </div>
+            </div>
+            <div>
+              <div class="slider-header">
+                <span style="font-weight:600;">Heatmap Overlay Opacity (Alpha)</span>
+                <span class="slider-value" id="alpha-display" style="color:#005596;">0.45</span>
+              </div>
+              <input type="range" id="alpha-slider" min="0.10" max="0.90" step="0.05" value="0.45" />
+              <div style="font-size:0.84rem; margin-top:8px;">
+                <strong>Predicted Class:</strong> <span id="expl-pred-label">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h3>1. Original Input Part</h3>
+            <canvas id="expl-orig-canvas" class="canvas-frame" width="224" height="224"></canvas>
+          </div>
+          <div class="card">
+            <h3>2. Saliency Activation Map</h3>
+            <canvas id="expl-heat-canvas" class="canvas-frame" width="224" height="224"></canvas>
+          </div>
+          <div class="card">
+            <h3>3. Blended Attribution Overlay</h3>
+            <canvas id="expl-overlay-canvas" class="canvas-frame" width="224" height="224"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: DATASET ARCHITECTURE & RELIABILITY GUIDELINES -->
+      <section id="view-architecture" class="view-panel">
+        <div class="card">
+          <h3>1. Documented Dataset Folder Structure</h3>
+          <p>The training and evaluation pipelines enforce isolated splits with class-named subdirectories:</p>
+          <pre class="code-block">data/images/
+├── train/
+│   ├── defect/     # Defective manufacturing images (scratches, pits, inclusions, patches)
+│   └── good/       # Nominal, defect-free manufactured images
+├── val/
+│   ├── defect/     # Validation defect images (EarlyStopping &amp; LR scheduling)
+│   └── good/       # Validation nominal images
+└── test/
+    ├── defect/     # Unseen production test defect images
+    └── good/       # Unseen production test nominal images</pre>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3>2. Supported Industrial Benchmarks</h3>
+            <ul>
+              <li><strong>NEU-DET (Hot-Rolled Steel Strip):</strong> 6 surface defect classes (<code>crazing</code>, <code>inclusion</code>, <code>patches</code>, <code>pitted_surface</code>, <code>rolled-in_scale</code>, <code>scratches</code>) mapped to binary or multi-class splits via <code>prepare_dataset.py</code>.</li>
+              <li><strong>MVTec Anomaly Detection (MVTec AD):</strong> Maps <code>train/good</code> and partitions test defects across isolated splits without specimen leakage.</li>
+              <li><strong>Synthetic Brushed-Metal Generator:</strong> Zero-download test data synthesis via <code>generate_sample_data.py</code> and the interactive browser generator.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3>3. Reliability &amp; Data Leakage Safeguards</h3>
+            <ol>
+              <li><strong>Strict Physical Part Isolation:</strong> Images of the same unit or production lot never span both train and test splits.</li>
+              <li><strong>Training-Only Augmentation:</strong> Spatial flips, rotations, and zooms execute strictly during <code>training=True</code>.</li>
+              <li><strong>No Training Accuracy Conflation:</strong> Model performance is reported exclusively on held-out test splits.</li>
+              <li><strong>Asymmetric Safety Thresholding:</strong> Lowering the Good Cutoff threshold catches more subtle defects (reducing catastrophic False Negatives).</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>4. Vercel Deployment &amp; Local Training Workflow</h3>
+          <p style="font-size:0.9rem;">
+            Vercel hosts the lightweight interactive inspection dashboard (<code>public/</code>) and Node.js serverless endpoints (<code>api/health</code>, <code>api/artifacts</code>, <code>api/inspect</code>), keeping deployment bundles fast and under serverless size limits. Full MobileNetV2 TensorFlow training and Keras Grad-CAM run locally:
+          </p>
+          <pre class="code-block"># Train MobileNetV2 locally
+python train.py --data_dir data/images --epochs 10 --batch_size 32
+
+# Evaluate held-out test set &amp; update artifacts/
+python evaluate.py --data_dir data/images/test --model artifacts/defect_classifier.keras
+
+# Run local Streamlit + Keras dashboard
+streamlit run app.py
+
+# Run Vercel dashboard locally
+npm run dev</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
